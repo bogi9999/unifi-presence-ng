@@ -457,7 +457,7 @@
       box.innerHTML = list.map(function (c) {
         var when = c.since ? (c.connected ? t('TIME.SINCE') + ' ' + fmtClock(c.since) : t('TIME.AWAY') + ' ' + fmtAgo(c.since)) : '';
         return '<div class="u-person ' + (c.connected ? 'on' : 'off') + '" title="' + esc(c.topic) + '">' +
-          '<span class="d"></span><span class="n">' + esc(c.name) + '</span><span class="t">' + esc(when) + '</span></div>';
+          '<span class="i">' + (c.type === 'WIRED' ? ICON_LAN : ICON_WIFI) + '</span><span class="n">' + esc(c.name) + '</span><span class="t">' + esc(when) + '</span></div>';
       }).join('');
     });
   }
