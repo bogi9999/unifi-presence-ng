@@ -93,6 +93,7 @@ DEFAULT_CONFIG = {
     "summaryTopic": "UniFi/presence",
     "retain": False,
     "wiredTimeout": 60,
+    "wirelessDelay": 0,
     "pollInterval": 30,
     "loglevel": "info",
     "mqtt": {"mode": "loxberry", "host": "", "port": 1883, "user": "", "password": "", "tls": False},
@@ -148,6 +149,7 @@ def load_config():
     cfg.pop("native", None)
     cfg["port"] = to_int(cfg.get("port"))
     cfg["wiredTimeout"] = max(5, to_int(cfg.get("wiredTimeout"), 60))
+    cfg["wirelessDelay"] = min(3600, max(0, to_int(cfg.get("wirelessDelay"), 0)))
     cfg["pollInterval"] = min(600, max(10, to_int(cfg.get("pollInterval"), 30)))
     if cfg.get("controllerType") not in ("auto", "unifios", "classic"):
         cfg["controllerType"] = "auto"
@@ -1031,7 +1033,7 @@ class Tracker:
                       "signalPercentage": 0 if ctype == "WIRELESS" else None, "connected": False,
                       "ap": None, "since": None}
                 self.states[mac] = st
-                self.internal[mac] = {"activity": 0, "rx": None, "tx": None, "known": False}
+                self.internal[mac] = {"activity": 0, "rx": None, "tx": None, "known": False, "leftAt": None}
             st["name"] = (entry.get("alias") or "").strip() or entry.get("name") or st["name"]
 
     def topic_for(self, mac):
@@ -1041,6 +1043,7 @@ class Tracker:
 
     def _set_connected(self, st, value):
         value = bool(value)
+        self.internal[st["mac"]]["leftAt"] = None
         if st["connected"] != value:
             st["connected"] = value
             st["since"] = time.strftime("%Y-%m-%dT%H:%M:%S")
@@ -1050,6 +1053,16 @@ class Tracker:
             st["signalPercentage"] = 0
             st["ssid"] = None
             st["experience"] = None
+
+    def _leave(self, mac):
+        """Client ist nicht mehr verbunden: WLAN-Geräte gelten erst nach 'wirelessDelay' Sekunden als abwesend."""
+        st, it = self.states[mac], self.internal[mac]
+        if st["connected"] and st["type"] == "WIRELESS" and self.cfg.get("wirelessDelay", 0) > 0:
+            if it["leftAt"] is None:
+                it["leftAt"] = time.time()
+                log.debug("%s (%s) left, waiting %s s", st["name"], mac, self.cfg["wirelessDelay"])
+            return
+        self._set_connected(st, False)
 
     def update(self, n):
         """n: normalisierter Client aus Polling oder client:sync"""
@@ -1123,7 +1136,7 @@ class Tracker:
                 it["activity"] = time.time()
             self._set_connected(st, True)
         elif action == "Disconnected":
-            self._set_connected(st, False)
+            self._leave(mac)
             it["known"] = False
         self.flush(mac)
 
@@ -1133,13 +1146,18 @@ class Tracker:
             if mac not in active_macs:
                 self.internal[mac]["known"] = False
                 if st["connected"]:
-                    self._set_connected(st, False)
+                    self._leave(mac)
                 self.flush(mac)
 
     def tick(self):
         now = time.time()
         timeout = self.cfg.get("wiredTimeout", 60)
+        delay = self.cfg.get("wirelessDelay", 0)
         for mac, st in self.states.items():
+            left_at = self.internal[mac]["leftAt"]
+            if left_at is not None and now - left_at >= delay:
+                self._set_connected(st, False)
+                self.flush(mac)
             if st["type"] == "WIRED" and st["connected"] and now - self.internal[mac]["activity"] > timeout:
                 self._set_connected(st, False)
                 self.flush(mac)

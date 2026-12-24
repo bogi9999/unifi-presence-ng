@@ -180,6 +180,11 @@ $v = '4.3.3';
       <div class="u-sec-body">
         <div class="u-grid2">
           <div class="u-field">
+            <label for="wirelessDelay"><?php e('SETTINGS.WIRELESS_DELAY'); ?></label>
+            <select id="wirelessDelay" data-role="none"></select>
+            <small><?php e('SETTINGS.WIRELESS_DELAY_HINT'); ?></small>
+          </div>
+          <div class="u-field">
             <label for="wiredTimeout"><?php e('SETTINGS.WIRED_TIMEOUT'); ?></label>
             <select id="wiredTimeout" data-role="none"></select>
             <small><?php e('SETTINGS.WIRED_TIMEOUT_HINT'); ?></small>
