@@ -211,13 +211,15 @@
   function initSettings() {
     var form = $('settingsForm');
     var cfg = null, snapshot = '';
-    var wt = $('wiredTimeout'), pi = $('pollInterval');
+    var wt = $('wiredTimeout'), wd = $('wirelessDelay'), pi = $('pollInterval');
 
     function label(s) {
       if (s < 60) return s + ' ' + t('SETTINGS.SECONDS');
       return (s / 60) + ' ' + (s === 60 ? t('SETTINGS.MINUTE') : t('SETTINGS.MINUTES'));
     }
     [10, 20, 30, 45, 60, 90, 120, 180, 300, 600].forEach(function (s) { wt.add(new Option(label(s), s)); });
+    wd.add(new Option(t('SETTINGS.WIRELESS_DELAY_OFF'), 0));
+    [30, 60, 120, 180, 300, 600].forEach(function (s) { wd.add(new Option(label(s), s)); });
     [10, 15, 30, 60, 120, 300].forEach(function (s) { pi.add(new Option(label(s), s)); });
     function setSelect(sel, value) {
       var v = String(value);
@@ -230,7 +232,7 @@
         ipaddress: $('ipaddress').value.trim(), port: $('port').value.trim(), controllerType: $('controllerType').value,
         username: $('username').value.trim(), password: $('password').value, site: $('site').value,
         topic: $('topic').value.trim(), summaryTopic: $('summaryTopic').value.trim(), retain: $('retain').checked,
-        wiredTimeout: wt.value, pollInterval: pi.value, loglevel: $('loglevel').value, token: $('token').value.trim(),
+        wiredTimeout: wt.value, wirelessDelay: wd.value, pollInterval: pi.value, loglevel: $('loglevel').value, token: $('token').value.trim(),
         mqttMode: $('mqttMode').value, mqttHost: $('mqttHost').value.trim(), mqttPort: $('mqttPort').value.trim(),
         mqttUser: $('mqttUser').value.trim(), mqttPassword: $('mqttPassword').value,
         mqttClearPassword: $('mqttClearPassword').checked, mqttTls: $('mqttTls').checked
@@ -242,7 +244,7 @@
       var m = c.mqtt || {};
       var broker = m.mode === 'custom' ? (m.host + ':' + m.port + (m.tls ? ' TLS' : '')) : 'LoxBerry';
       $('sumMqtt').textContent = [broker, c.topic, c.summaryTopic].filter(Boolean).join(' · ');
-      $('sumDetect').textContent = t('SETTINGS.WIRED_SHORT') + ' ' + label(+c.wiredTimeout) + ' · ' + t('SETTINGS.POLL_SHORT') + ' ' + label(+c.pollInterval) + ' · Log ' + c.loglevel;
+      $('sumDetect').textContent = (+c.wirelessDelay ? t('SETTINGS.WIRELESS_SHORT') + ' ' + label(+c.wirelessDelay) + ' · ' : '') + t('SETTINGS.WIRED_SHORT') + ' ' + label(+c.wiredTimeout) + ' · ' + t('SETTINGS.POLL_SHORT') + ' ' + label(+c.pollInterval) + ' · Log ' + c.loglevel;
     }
     var lbInfo = '';
     function toggleMqtt() {
@@ -263,6 +265,7 @@
       $('summaryTopic').value = c.summaryTopic === undefined ? 'UniFi/presence' : c.summaryTopic;
       $('retain').checked = !!c.retain;
       setSelect(wt, c.wiredTimeout || 60);
+      setSelect(wd, c.wirelessDelay || 0);
       setSelect(pi, c.pollInterval || 30);
       setSeg('loglevel', c.loglevel || 'info');
       var m = c.mqtt || {};

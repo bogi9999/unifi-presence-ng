@@ -15,3 +15,5 @@ jobs:
         run: |
           bash tools/sync.sh
           bash tools/check.sh
+      - name: Tests
+        run: python3 -m unittest discover -s tests

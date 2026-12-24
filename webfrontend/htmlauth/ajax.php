@@ -32,7 +32,7 @@ $defaults = [
     'ipaddress' => '', 'port' => null, 'controllerType' => 'auto', 'username' => '', 'password' => '',
     'site' => 'default', 'twoFaEnabled' => false, 'topic' => 'UniFi/clients', 'summaryTopic' => 'UniFi/presence',
     'retain' => false,
-    'wiredTimeout' => 60, 'pollInterval' => 30, 'loglevel' => 'info', 'clients' => [],
+    'wiredTimeout' => 60, 'wirelessDelay' => 0, 'pollInterval' => 30, 'loglevel' => 'info', 'clients' => [],
     'mqtt' => ['mode' => 'loxberry', 'host' => '', 'port' => 1883, 'user' => '', 'password' => '', 'tls' => false],
 ];
 
@@ -253,6 +253,7 @@ switch ($action) {
         $cfg['site'] = preg_match('/^[A-Za-z0-9_\-]+$/', $site) ? $site : 'default';
         $cfg['retain'] = filter_var($input['retain'] ?? $cfg['retain'], FILTER_VALIDATE_BOOLEAN);
         $cfg['wiredTimeout'] = max(5, min(3600, intval($input['wiredTimeout'] ?? $cfg['wiredTimeout'])));
+        $cfg['wirelessDelay'] = max(0, min(3600, intval($input['wirelessDelay'] ?? $cfg['wirelessDelay'])));
         $cfg['pollInterval'] = max(10, min(600, intval($input['pollInterval'] ?? $cfg['pollInterval'])));
         $cfg['loglevel'] = (($input['loglevel'] ?? $cfg['loglevel']) === 'debug') ? 'debug' : 'info';
         $cfg['mqtt'] = mqtt_from_input($input, $cfg['mqtt'], $errors);

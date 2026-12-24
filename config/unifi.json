@@ -10,6 +10,7 @@
   "summaryTopic": "UniFi/presence",
   "retain": false,
   "wiredTimeout": 60,
+  "wirelessDelay": 0,
   "pollInterval": 30,
   "loglevel": "info",
   "clients": []

@@ -1,3 +1,11 @@
+# Tests
+
+`test_tracker.py` prüft die Anwesenheitslogik ohne Controller und Broker:
+
+```bash
+python3 -m unittest discover -s tests
+```
+
 # Testumgebung
 
 `fake_env.py` simuliert einen UniFi-Controller (UniFi OS mit Network 10.x auf Port 18443,
