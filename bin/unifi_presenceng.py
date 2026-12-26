@@ -1001,6 +1001,7 @@ class Tracker:
         self.published = {}
         self.summary_published = None
         self.summary_changed = None
+        self.polling = False
         self.cfg = {}
 
     def reset_published(self):
@@ -1154,7 +1155,7 @@ class Tracker:
         if force or self.published.get(mac) != snapshot:
             if self.publish_fn(topic, payload):
                 self.published[mac] = snapshot
-        if summary:
+        if summary and not self.polling:
             self.publish_summary()
 
     def flush_all(self, force=False):
@@ -1322,6 +1323,8 @@ class Daemon:
                 return "config"
             if watch_session and mtime(SESSION_FILE) != ses_m:
                 return "session"
+            if self.mqtt:
+                self.mqtt.keepalive()  # sonst trennt der Broker nach 90 s
             self.write_status()
         return "timeout"
 
@@ -1470,6 +1473,8 @@ class Daemon:
                 if changed is False:
                     old = (self.tracker.cfg.get("topic"), self.tracker.cfg.get("summaryTopic"))
                     self.tracker.set_config(self.cfg)
+                    self.poll_clients()  # Zustand neu hinzugefügter Geräte holen, bevor er gesendet wird
+                    last_poll = now
                     self.tracker.flush_all(force=(self.cfg.get("topic"), self.cfg.get("summaryTopic")) != old)
                 self.write_status()
         finally:
@@ -1487,10 +1492,17 @@ class Daemon:
         clients = self.api.active_clients()
         self.active_count = len(clients)
         active = set()
-        for c in clients:
-            active.add(c["mac"])
-            self.tracker.update(c)
-        self.tracker.reconcile(active)
+        # Sammelwerte erst senden, wenn alle Geräte abgeglichen sind. Sonst meldet der Dienst nach dem Start
+        # kurz "niemand da", weil die übrigen Geräte noch als abwesend gelten.
+        self.tracker.polling = True
+        try:
+            for c in clients:
+                active.add(c["mac"])
+                self.tracker.update(c)
+            self.tracker.reconcile(active)
+        finally:
+            self.tracker.polling = False
+        self.tracker.publish_summary()
 
     def handle_message(self, text):
         if text == "pong":
