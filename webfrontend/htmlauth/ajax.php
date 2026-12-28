@@ -146,6 +146,37 @@ function valid_topic($topic)
     return (bool) preg_match('#^[A-Za-z0-9_\-]+(/[A-Za-z0-9_\-]+)*$#', $topic);
 }
 
+// same rule as mqtt_name() in unifi_presenceng.py
+function mqtt_name($client)
+{
+    $name = trim((string) ($client['alias'] ?? '')) ?: (string) ($client['name'] ?? '');
+    return rtrim(preg_replace('/[^a-z0-9]+/i', '-', $name), '-') ?: 'unbekannt';
+}
+
+// Devices with the same name (e.g. two "iPhone") would share one MQTT topic and overwrite each other.
+// The device that already had the name keeps it, the other one gets an alias with the end of its MAC address.
+function unique_mqtt_names($clients, $previous)
+{
+    $before = $used = $renamed = [];
+    foreach ($previous as $c) $before[strtolower($c['mac'] ?? '')] = mqtt_name($c);
+    $rest = [];
+    foreach ($clients as $mac => $c) {
+        $name = mqtt_name($c);
+        if (($before[$mac] ?? null) === $name && !isset($used[$name])) $used[$name] = true;
+        else $rest[] = $mac;
+    }
+    foreach ($rest as $mac) {
+        $label = ($clients[$mac]['alias'] ?? '') ?: $clients[$mac]['name'];
+        $hex = str_replace(':', '', $mac);
+        foreach ([4, 12] as $digits) {
+            if (!isset($used[mqtt_name($clients[$mac])])) break;
+            $clients[$mac]['alias'] = $renamed[$mac] = mb_substr($label, 0, 67) . '-' . substr($hex, -$digits);
+        }
+        $used[mqtt_name($clients[$mac])] = true;
+    }
+    return [$clients, $renamed];
+}
+
 function write_subscriptions($cfg)
 {
     global $subscriptionFile;
@@ -347,9 +378,10 @@ switch ($action) {
             $clean[$mac] = $entry;
         }
         $cfg = load_config();
+        list($clean, $renamed) = unique_mqtt_names($clean, $cfg['clients']);
         $cfg['clients'] = array_values($clean);
         save_config($cfg);
-        respond(['ok' => true, 'clients' => $cfg['clients']]);
+        respond(['ok' => true, 'clients' => $cfg['clients'], 'renamed' => (object) $renamed]);
 
     case 'restart':
         $res = service('restart');

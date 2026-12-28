@@ -1033,6 +1033,13 @@ class Tracker:
                 self.states[mac] = st
                 self.internal[mac] = {"activity": 0, "rx": None, "tx": None, "known": False}
             st["name"] = (entry.get("alias") or "").strip() or entry.get("name") or st["name"]
+        topics = {}
+        for mac in watched:
+            topics.setdefault(self.topic_for(mac), []).append(mac)
+        for topic, macs in topics.items():
+            if len(macs) > 1:
+                log.warning("%s share the MQTT topic %s and overwrite each other - please set different MQTT names",
+                            ", ".join(macs), topic)
 
     def topic_for(self, mac):
         entry = self.watched.get(mac, {})
