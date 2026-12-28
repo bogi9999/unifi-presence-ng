@@ -479,8 +479,15 @@
       clearTimeout(saveTimer);
       saveTimer = setTimeout(function () {
         api('setclients', { clients: watchedList() }).then(function (res) {
-          msg($('clientsMsg'), res.ok ? t('CLIENTS.SAVED') : errorText(res), res.ok ? 'ok' : 'bad');
-          setTimeout(function () { msg($('clientsMsg'), ''); }, 3000);
+          var renamed = Object.keys(res.renamed || {});
+          renamed.forEach(function (mac) {
+            var c = byMac(mac), el = $('clientsTable').querySelector('.alias[data-mac="' + mac + '"]');
+            if (c) c.alias = res.renamed[mac];
+            if (el) el.value = res.renamed[mac];
+          });
+          msg($('clientsMsg'), !res.ok ? errorText(res) : !renamed.length ? t('CLIENTS.SAVED')
+            : t('CLIENTS.SAVED') + ' – ' + t('CLIENTS.RENAMED') + ' ' + renamed.map(function (mac) { return mqttName(res.renamed[mac]); }).join(', '), res.ok ? 'ok' : 'bad');
+          setTimeout(function () { msg($('clientsMsg'), ''); }, renamed.length ? 10000 : 3000);
           updateGroups();
         });
       }, 400);
